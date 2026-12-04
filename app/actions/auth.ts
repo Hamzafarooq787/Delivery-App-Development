@@ -7,6 +7,7 @@ import { normaliseUKMobile, UK_MOBILE_ERROR } from "@/lib/uk-phone"
 import { ensureVerifiedProfile } from "@/lib/auth-profile"
 import { signupEmailPending, signupEmailRequested, signupEmailAddress } from "@/lib/signup-email"
 import { redirect } from "next/navigation"
+import { checkRequestRateLimit } from "@/lib/request-rate-limit"
 
 /**
  * Switch the user's active role and redirect to the matching dashboard.
@@ -79,7 +80,9 @@ export async function ensureOAuthUserProfile(): Promise<{ role: string; error?: 
 async function passwordSignIn(formData: FormData, driverOnly = false) {
   const email = String(formData.get("email") ?? "").trim()
   const password = String(formData.get("password") ?? "")
-  if (!email || !password) return { error: "Enter your email and password." }
+  if (!email || !password || email.length > 254 || password.length > 256) return { error: "Enter your email and password." }
+  const rateError = await checkRequestRateLimit("login", email)
+  if (rateError) return { error: rateError }
   const deadline = AbortSignal.timeout(11000)
   const fetchBeforeDeadline: typeof fetch = (input, options) => fetch(input, {
     ...options, signal: options?.signal ? AbortSignal.any([deadline, options.signal]) : deadline,

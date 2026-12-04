@@ -9,7 +9,7 @@
  */
 
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { getAdminActor } from "@/lib/admin-access"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isStripeConfigured } from "@/lib/stripe/server"
 
@@ -19,22 +19,14 @@ export async function GET() {
   const report: Record<string, unknown> = {}
 
   // ── 1. Auth check — admin only, this discloses platform-wide payment data ───
-  let userId: string | null = null
+  let userId: string
   try {
-    const supabase = await createClient()
-    const { data: { user }, error } = await supabase.auth.getUser()
-    if (error || !user) {
-      return NextResponse.json({ error: "Not authenticated — log in first, then visit this URL." }, { status: 401 })
-    }
-    const { data: profile } = await supabase.from("users").select("role").eq("id", user.id).maybeSingle()
-    if (profile?.role !== "admin") {
-      return NextResponse.json({ error: "Admin only." }, { status: 403 })
-    }
-    userId = user.id
+    const actor = await getAdminActor("finance")
+    if (!actor) return NextResponse.json({ error: "Finance permission and required authenticator verification are needed." }, { status: 403, headers: { "Cache-Control": "no-store" } })
+    userId = actor.id
     report.userId = userId
-    report.email = user.email
-  } catch (e: any) {
-    return NextResponse.json({ error: "Auth error", detail: e?.message }, { status: 500 })
+  } catch {
+    return NextResponse.json({ error: "Authorization is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } })
   }
 
   // ── 2. Stripe env vars ───────────────────────────────────────────────────────
@@ -116,5 +108,5 @@ export async function GET() {
           : "Pipeline looks healthy. If a specific top-up didn't credit, check its stripe_session_id against Stripe Dashboard → Payments for that session's status.",
   }
 
-  return NextResponse.json(report, { status: 200 })
+  return NextResponse.json(report, { status: 200, headers: { "Cache-Control": "no-store" } })
 }
