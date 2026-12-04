@@ -93,24 +93,25 @@ export async function updateDriverNotifications(formData: FormData) {
   return { success: true }
 }
 
-/** Change the driver's password via Supabase Auth admin API. */
+/** Use the verified user's Auth API so password policies and reauthentication apply. */
 export async function changeDriverPassword(formData: FormData) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { error: "Not authenticated" }
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) return { error: "Not authenticated" }
 
-  const newPassword     = (formData.get("new_password")     as string ?? "").trim()
-  const confirmPassword = (formData.get("confirm_password") as string ?? "").trim()
-
-  if (!newPassword)                    return { error: "New password is required" }
-  if (newPassword.length < 8)          return { error: "Password must be at least 8 characters" }
+  const newPassword = formData.get("new_password")
+  const confirmPassword = formData.get("confirm_password")
+  if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 256)
+    return { error: "Password must be between 8 and 256 characters" }
   if (newPassword !== confirmPassword) return { error: "Passwords do not match" }
 
-  const admin = createAdminClient()
-  const { error } = await admin.auth.admin.updateUserById(user.id, { password: newPassword })
-
-  if (error) return { error: error.message }
-  return { success: true }
+  try {
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (error) return { error: error.message }
+    return { success: true }
+  } catch {
+    return { error: "Password could not be updated. Please try again." }
+  }
 }
 
 export async function getDriverNamesByIds(driverIds: string[]): Promise<Record<string, string>> {

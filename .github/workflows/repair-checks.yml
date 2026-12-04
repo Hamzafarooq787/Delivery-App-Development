@@ -13,6 +13,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm audit --audit-level=moderate
       - run: pnpm typecheck
       - run: pnpm test:repairs
       - run: pnpm check:icons
