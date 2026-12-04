@@ -134,3 +134,25 @@ test('Contact inbox only reads enquiries for authorized support staff and render
   assert.equal(await ContactInbox(),null);assert.equal(reads,0)
   allowed=true;const rendered=JSON.stringify(await ContactInbox());assert.match(rendered,/Stored enquiry/);assert.match(rendered,/mailto:sender%40example.test/);assert.equal(reads,1)
 })
+
+test('Contact database blocks direct public reads/writes and enforces message bounds for server writes',async()=>{
+  const db=new PGlite();try{
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+      create table public.contact_requests(id integer generated always as identity,first_name text not null,last_name text not null,email text not null,subject text not null,message text not null);
+      grant all on public.contact_requests to anon,authenticated,service_role;
+      alter table public.contact_requests enable row level security;
+      create policy service_role_all on public.contact_requests for all using(true) with check(true);`)
+    const path=fs.readdirSync('supabase/migrations').find(name=>name.endsWith('_contact_request_security.sql'))
+    await db.exec(fs.readFileSync('supabase/migrations/'+path,'utf8'))
+    for(const role of ['anon','authenticated']){
+      await db.exec('set role '+role)
+      await assert.rejects(db.query('select * from public.contact_requests'),/permission denied/)
+      await assert.rejects(db.query("insert into public.contact_requests(first_name,last_name,email,subject,message) values('A','B','a@b.test','Help','spam')"),/permission denied/)
+      await db.exec('reset role')
+    }
+    await db.exec('grant usage on sequence public.contact_requests_id_seq to service_role;set role service_role')
+    await db.query("insert into public.contact_requests(first_name,last_name,email,subject,message) values('A','B','a@b.test','Help','Valid enquiry')")
+    await assert.rejects(db.query("insert into public.contact_requests(first_name,last_name,email,subject,message) values('A','B','a@b.test','Help',$1)",['x'.repeat(5001)]),/contact_request_input_bounds/)
+    assert.equal((await db.query('select count(*) n from public.contact_requests')).rows[0].n,1)
+  }finally{await db.close()}
+})
