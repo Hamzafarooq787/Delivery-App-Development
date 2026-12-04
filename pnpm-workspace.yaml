@@ -15,3 +15,10 @@ overrides:
   "websocket-driver@<0.8.2": "0.8.2"
   "minimatch@>=10 <11.0.8": "11.0.8"
   "cross-spawn@<7.1.0": "7.1.0"
+# Reviewed optional install scripts are unnecessary: Firebase is configured at runtime,
+# protobufjs only emits a version warning, and resolver platform binaries are installed
+# as optional dependencies. Preserve the script block instead of allowing arbitrary builds.
+allowBuilds:
+  '@firebase/util': false
+  protobufjs: false
+  unrs-resolver: false
