@@ -1,38 +1,23 @@
 "use server"
 
 import { createAdminClient } from "@/lib/supabase/admin"
+import { checkRequestRateLimit } from "@/lib/request-rate-limit"
+import { contactFormSchema } from "@/lib/contact-form"
+import { boundedFetch } from "@/lib/short-request"
 
-export async function submitContactForm(data: {
-  firstName: string
-  lastName: string
-  email: string
-  subject: string
-  message: string
-}): Promise<{ error?: string }> {
-  const { firstName, lastName, email, subject, message } = data
-
-  if (!firstName || !lastName || !email || !subject || !message) {
-    return { error: "All fields are required." }
-  }
-
-  const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  if (!emailRe.test(email)) {
-    return { error: "Please enter a valid email address." }
-  }
-
-  const admin = createAdminClient()
-  const { error } = await admin.from("contact_requests").insert({
-    first_name: firstName,
-    last_name:  lastName,
-    email,
-    subject,
-    message,
-  })
-
-  if (error) {
-    console.error("contact_requests insert error:", error.message)
+export async function submitContactForm(data: unknown): Promise<{ error?: string }> {
+  const parsed = contactFormSchema.safeParse(data)
+  if (!parsed.success) return { error: "Enter all fields, a valid email address and a message of up to 5,000 characters." }
+  const rateError = await checkRequestRateLimit("contact")
+  if (rateError) return { error: rateError }
+  const { firstName, lastName, email, subject, message } = parsed.data
+  try {
+    const { error } = await createAdminClient(boundedFetch(5000)).from("contact_requests").insert({
+      first_name: firstName, last_name: lastName, email, subject, message,
+    })
+    if (error) return { error: "Failed to send your message. Please try again later." }
+    return {}
+  } catch {
     return { error: "Failed to send your message. Please try again later." }
   }
-
-  return {}
 }

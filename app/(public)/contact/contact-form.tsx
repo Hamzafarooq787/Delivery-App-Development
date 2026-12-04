@@ -14,19 +14,25 @@ export function ContactForm() {
     setError(null)
 
     const fd = new FormData(e.currentTarget)
-    const result = await submitContactForm({
-      firstName: fd.get("firstName") as string,
-      lastName:  fd.get("lastName")  as string,
-      email:     fd.get("email")     as string,
-      subject:   fd.get("subject")   as string,
-      message:   fd.get("message")   as string,
-    })
+    try {
+      const result = await submitContactForm({
+        firstName: fd.get("firstName") as string,
+        lastName:  fd.get("lastName")  as string,
+        email:     fd.get("email")     as string,
+        subject:   fd.get("subject")   as string,
+        message:   fd.get("message")   as string,
+        website:   fd.get("website")   as string,
+      })
 
-    setPending(false)
-    if (result.error) {
-      setError(result.error)
-    } else {
-      setSubmitted(true)
+      if (result.error) {
+        setError(result.error)
+      } else {
+        setSubmitted(true)
+      }
+    } catch {
+      setError("Could not send your message. Please try again.")
+    } finally {
+      setPending(false)
     }
   }
 
@@ -48,11 +54,13 @@ export function ContactForm() {
     <div className="lg:col-span-2 bg-[#1a1919] rounded-3xl p-6 sm:p-8 md:p-12 border border-[#494847]/15">
       <h2 className="text-2xl font-bold font-headline mb-8">Send us a message</h2>
       <form className="space-y-6" onSubmit={handleSubmit}>
+        <div hidden aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div>
             <label className="block text-[10px] text-[#adaaaa] uppercase tracking-widest font-bold mb-2">First Name</label>
             <input
               name="firstName"
+              maxLength={80}
               type="text"
               required
               placeholder="Marcus"
@@ -63,6 +71,7 @@ export function ContactForm() {
             <label className="block text-[10px] text-[#adaaaa] uppercase tracking-widest font-bold mb-2">Last Name</label>
             <input
               name="lastName"
+              maxLength={80}
               type="text"
               required
               placeholder="Chen"
@@ -74,6 +83,7 @@ export function ContactForm() {
           <label className="block text-[10px] text-[#adaaaa] uppercase tracking-widest font-bold mb-2">Email Address</label>
           <input
             name="email"
+            maxLength={254}
             type="email"
             required
             placeholder="you@example.com"
@@ -99,6 +109,7 @@ export function ContactForm() {
           <label className="block text-[10px] text-[#adaaaa] uppercase tracking-widest font-bold mb-2">Message</label>
           <textarea
             name="message"
+            maxLength={5000}
             rows={6}
             required
             placeholder="How can we help? If you have a booking, include your tracking number."
@@ -106,7 +117,7 @@ export function ContactForm() {
           />
         </div>
         {error && (
-          <p className="text-red-400 text-xs font-medium">{error}</p>
+          <p role="alert" className="text-red-400 text-xs font-medium">{error}</p>
         )}
         <button
           type="submit"

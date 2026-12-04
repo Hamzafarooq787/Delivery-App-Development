@@ -222,9 +222,9 @@ export default function DownloadPage() {
         <div className="glass-card rounded-2xl border border-[#262626] p-5 flex items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-bold text-[#adaaaa] uppercase tracking-widest mb-1">Share this link</p>
-            <p className="text-white text-sm font-mono truncate">v0-supabase-integration-tau-one.vercel.app</p>
+            <p className="text-white text-sm font-mono truncate">https://godrop.uk/download</p>
           </div>
-          <CopyButton text="https://v0-supabase-integration-tau-one.vercel.app/download" />
+          <CopyButton text="https://godrop.uk/download" />
         </div>
       </div>
     </main>

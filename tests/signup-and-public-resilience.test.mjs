@@ -184,6 +184,7 @@ test('Password login uses the user from the verified sign-in response and reads 
   let reads=0
   const {signIn}=compile('app/actions/auth.ts',{
     '@/lib/signup-email':signupEmail,
+    '@/lib/request-rate-limit':{checkRequestRateLimit:async()=>null},
     '@/lib/supabase/server':{createClient:async()=>({auth:{
       signInWithPassword:async()=>({data:{user:{id:'driver'},session:{}},error:null}),
       getUser:()=>{throw Error('duplicate auth request')},
